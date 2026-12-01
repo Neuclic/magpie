@@ -447,9 +447,12 @@ var failedAsText = map[string]bool{"devin": true, "qoder": true, "qoder-cn": tru
 // (#388), the model named as the provider names it (OpenCode Go's
 // deepseek-v4.1-flash, whose host doesn't say so), Command Code's
 // plugin, which replays it for a Go key as the built-in did to
-// /alpha/generate, and Qoder's, which sends it on as Qoder's own client
-// does (uk.jent on Discord; plugin 0.2.42). Each of these is sent
-// noReasoning on a tool turn that has none (chatWantsReasoning).
+// /alpha/generate, Qoder's, which sends it on as Qoder's own client
+// does (uk.jent on Discord; plugin 0.2.42), and an official Moonshot or
+// Kimi API host (kimiOfficialHost): its thinking models keep a turn's
+// reasoning_content on the turns after (Preserved Thinking). Each of
+// these is sent noReasoning on a tool turn that has none
+// (chatWantsReasoning).
 //
 // Devin's plugin reads it too (0.1.36, plugins#703) and gives it to a
 // model that isn't Claude as the turn's thinking: swe-2 thinks on a tool
@@ -467,10 +470,25 @@ func chatReplaysReasoning(host, model string) bool {
 // chatWantsReasoning is whether a Chat upstream that has a turn's
 // reasoning back (chatReplaysReasoning) wants some on every tool turn,
 // noReasoning when the client kept none: DeepSeek refuses a request
-// without it (#1462), and Command Code's and Qoder's plugins read the
-// space as none.
+// without it (#1462), Command Code's and Qoder's plugins read the
+// space as none, and an official Moonshot or Kimi host asks for the
+// field back in the same words (thinkingBackRefusal).
 func chatWantsReasoning(host, model string) bool {
-	return strings.Contains(host, "deepseek") || strings.Contains(strings.ToLower(model), "deepseek") || host == provider.CommandCodePlanID || host == "qoder" || host == "qoder-cn"
+	return strings.Contains(host, "deepseek") || strings.Contains(strings.ToLower(model), "deepseek") || host == provider.CommandCodePlanID || host == "qoder" || host == "qoder-cn" || kimiOfficialHost(host)
+}
+
+// kimiOfficialHost is an official Moonshot or Kimi API host. A hostname
+// containing moonshot is the platform's (api.moonshot.ai, api.moonshot.cn,
+// and the same name on another port). api.kimi.com and api.kimi.ai are
+// the membership APIs. A model whose name contains kimi, served from
+// anywhere else, is not one.
+func kimiOfficialHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if name, _, err := net.SplitHostPort(h); err == nil {
+		h = name
+	}
+	h = strings.Trim(h, "[]")
+	return strings.Contains(h, "moonshot") || h == "api.kimi.com" || h == "api.kimi.ai"
 }
 
 // joinTexts joins text parts once, at their joined size: a long turn
